@@ -1,0 +1,64 @@
+
+name: Study VA APK Builder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project files
+        uses: actions/checkout@v4
+
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Find project folder
+        run: |
+          if [ -f "app/build.gradle.kts" ]; then
+            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          elif [ -f "StudyVA/app/build.gradle.kts" ]; then
+            echo "PROJECT_DIR=StudyVA" >> $GITHUB_ENV
+          else
+            echo "Android project not found!"
+            exit 1
+          fi
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyVA-APK
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            StudyVA/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
